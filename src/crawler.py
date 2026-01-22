@@ -73,23 +73,33 @@ class BaiduCatBreedCrawler(CatBreedCrawler):
     def fetch_image_urls(self, limit=125):
         urls = []
         page = 0
-        while len(urls) < limit:
+        consecutive_errors = 0
+        max_errors = 3
+        while len(urls) < limit and consecutive_errors < max_errors:
             url = f"https://image.baidu.com/search/acjson?tn=resultjson_com&logid=&ipn=rj&ct=201326592&is=&fp=result&queryWord={self.query}&cl=2&lm=-1&ie=utf-8&oe=utf-8&st=-1&ic=0&word={self.query}&pn={page*30}&rn=30"
             headers = {"User-Agent": "Mozilla/5.0"}
             try:
                 resp = requests.get(url, headers=headers, timeout=10)
                 import json
                 data = json.loads(resp.text)
+                found = False
                 if "data" in data:
                     for item in data["data"]:
                         img_url = item.get("middleURL")
                         if img_url and img_url not in urls:
                             urls.append(img_url)
+                            found = True
                             if len(urls) >= limit:
                                 break
+                if not found:
+                    consecutive_errors += 1
+                else:
+                    consecutive_errors = 0
             except Exception as e:
                 print(f"Baidu fetch error: {e}")
-                break
+                consecutive_errors += 1
             page += 1
             time.sleep(0.5)
+        if consecutive_errors >= max_errors:
+            print(f"Stopped Baidu crawling after {max_errors} consecutive errors.")
         return urls[:limit]
